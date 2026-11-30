@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { toast } from "sonner"
 import { useScheduleAlerts } from "@/lib/schedule-alerts"
+import { AIUsageWidget } from "./ai-usage-widget"
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [location] = useLocation()
@@ -33,6 +34,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     })
   }
 
+  // ADMIN_EMAILS에 등록된 계정에만 관리자 메뉴·AI 요청 모니터가 보인다
+  const isAdmin = (user as { isAdmin?: boolean } | undefined)?.isAdmin === true
+
   const navItems = [
     { href: "/dashboard", label: "대시보드", icon: LayoutDashboard },
     { href: "/resumes", label: "내 이력서", icon: FileText },
@@ -43,10 +47,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     { href: "/interviews", label: "면접 연습", icon: Users },
     { href: "/cover-letter", label: "음성 자소서", icon: Mic },
     { href: "/subscription", label: "구독 관리", icon: CreditCard },
-    // ADMIN_EMAILS에 등록된 계정에만 보인다
-    ...((user as { isAdmin?: boolean } | undefined)?.isAdmin
-      ? [{ href: "/admin", label: "관리자", icon: ShieldCheck }]
-      : []),
+    ...(isAdmin ? [{ href: "/admin", label: "관리자", icon: ShieldCheck }] : []),
   ]
 
   const sidebarContent = (
@@ -84,6 +85,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </Link>
           )
         })}
+        {isAdmin && <AIUsageWidget onNavigate={() => setMobileNavOpen(false)} />}
       </div>
 
       {/* User + logout */}

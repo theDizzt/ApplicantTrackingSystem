@@ -3,8 +3,9 @@ import bcrypt from "bcrypt";
 import { eq, count, sum, gte } from "drizzle-orm";
 import { db, usersTable, analysesTable, organizationsTable } from "@workspace/db";
 import { requireAdmin } from "../middlewares/admin";
-import { DEFAULT_STT_MODEL, getAI, getAIConfig, getSetting, saveSetting, invalidateAICache, checkAIHealth } from "../lib/openai";
+import { DEFAULT_STT_MODEL, getAI, getAIConfig, getSetting, saveSetting, invalidateAICache, checkAIHealth, getAIQueueState } from "../lib/openai";
 import { getAIHealthStatus } from "../lib/ai-health-monitor";
+import { getAIUsageSnapshot } from "../lib/ai-usage-monitor";
 import {
   MIN_WAGE_HOURLY_BY_YEAR,
   MIN_WAGE_SETTING_KEY,
@@ -458,6 +459,16 @@ router.get("/admin/settings/ai/health-status", requireAdmin, async (_req, res): 
     return;
   }
   res.json(serializeAIHealthStatus(status));
+});
+
+// 사이드바 AI 사용량 위젯: 대기열·차단 상태 + 최근 60분 요청 집계 (메모리, 즉시 응답)
+router.get("/admin/ai-usage", requireAdmin, async (_req, res): Promise<void> => {
+  const health = getAIHealthStatus();
+  res.json({
+    queue: getAIQueueState(),
+    usage: getAIUsageSnapshot(),
+    health: health ? { ok: health.ok, code: health.code, checkedAt: health.checkedAt } : null,
+  });
 });
 
 router.get("/admin/settings/alerts/delivery-status", requireAdmin, async (_req, res): Promise<void> => {

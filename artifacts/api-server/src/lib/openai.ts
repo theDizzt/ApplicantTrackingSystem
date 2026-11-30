@@ -2,6 +2,7 @@ import OpenAI from "openai";
 import { eq, inArray } from "drizzle-orm";
 import { db, settingsTable } from "@workspace/db";
 import { logger } from "./logger";
+import { recordAIRequest, recordAITokens } from "./ai-usage-monitor";
 import { readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -95,17 +96,52 @@ function releaseAISlot(): void {
   else aiActive -= 1;
 }
 
+/** 관리자 모니터용: 지금 AI 서버로 보내는 중인 요청 수와 대기열 길이, 차단 해제 시각 */
+export function getAIQueueState(now: number = Date.now()) {
+  return {
+    active: aiActive,
+    waiting: aiWaiters.length,
+    maxConcurrency: AI_MAX_CONCURRENCY,
+    blockedUntil: aiBlockedUntil > now ? new Date(aiBlockedUntil).toISOString() : null,
+  };
+}
+
+/** 비스트리밍 JSON 응답의 usage를 읽어 토큰 집계에 더한다 (응답 전달은 막지 않음) */
+function recordUsageFromResponse(response: Response): void {
+  if (!response.ok || !/application\/json/.test(response.headers.get("content-type") ?? "")) return;
+  response.clone().json().then((body: { usage?: { prompt_tokens?: number; completion_tokens?: number } }) => {
+    if (body?.usage) recordAITokens(body.usage.prompt_tokens ?? 0, body.usage.completion_tokens ?? 0);
+  }).catch(() => { /* 집계 실패는 무시 */ });
+}
+
 const limitedFetch: typeof fetch = async (input, init) => {
   const blockedBefore = aiBlockedMessage();
-  if (blockedBefore) return blockedResponse(blockedBefore);
+  if (blockedBefore) {
+    recordAIRequest("rejected");
+    return blockedResponse(blockedBefore);
+  }
   await acquireAISlot();
   try {
     // 대기하는 사이에 차단됐으면 보내지 않는다
     const blocked = aiBlockedMessage();
-    if (blocked) return blockedResponse(blocked);
-    let response = await fetch(input, init);
-    await noteBlockIfAny(response);
-    if (response.status >= 500) response = await retryWithFallbackModels(input, init, response);
+    if (blocked) {
+      recordAIRequest("rejected");
+      return blockedResponse(blocked);
+    }
+    const started = Date.now();
+    let response: Response;
+    try {
+      response = await fetch(input, init);
+      await noteBlockIfAny(response);
+      if (response.status >= 500) response = await retryWithFallbackModels(input, init, response);
+    } catch (err) {
+      recordAIRequest("network_error", { latencyMs: Date.now() - started });
+      throw err;
+    }
+    const latencyMs = Date.now() - started;
+    const status = response.status;
+    recordAIRequest(status < 400 ? "success" : status < 500 ? "client_error" : "server_error", { status, latencyMs });
+    recordUsageFromResponse(response);
     return response;
   } finally {
     releaseAISlot();
