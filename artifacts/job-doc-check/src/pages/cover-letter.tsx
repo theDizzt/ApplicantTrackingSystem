@@ -19,6 +19,7 @@ import { trackEvent } from '@/lib/analytics';
 import { LiveWaveform } from '@/components/audio/live-waveform';
 import { AudioPlayer } from '@/components/audio/audio-player';
 import { createAudioRecorder, openMicrophone } from '@/lib/audio-recording';
+import { useMicCheckGate } from '@/components/audio/mic-check-dialog';
 
 const formatTime = (seconds: number) => {
   const m = Math.floor(seconds / 60).toString().padStart(2, '0');
@@ -77,6 +78,8 @@ export default function CoverLetterPage() {
   const [audioSource, setAudioSource] = useState<'recording' | 'file' | null>(null);
   
   const [status, setStatus] = useState<'idle' | 'processing' | 'success' | 'error'>('idle');
+  // 첫 녹음 전 마이크·음성 인식 테스트 (건너뛸 수 있음)
+  const micCheck = useMicCheckGate();
   const [transcript, setTranscript] = useState('');
   const [coverLetter, setCoverLetter] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
@@ -348,6 +351,7 @@ export default function CoverLetterPage() {
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
+      {micCheck.dialog}
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-slate-900">음성 자기소개서 작성</h1>
         <p className="text-muted-foreground mt-1">
@@ -504,7 +508,7 @@ export default function CoverLetterPage() {
                           <Button 
                             size="lg" 
                             className="rounded-full w-20 h-20 bg-primary hover:bg-primary/90 hover:scale-105 transition-all duration-300 shadow-lg"
-                            onClick={startRecording}
+                            onClick={() => micCheck.guard(() => void startRecording())}
                             disabled={acquiringMic}
                             data-testid="button-start-guided-recording"
                           >
@@ -539,7 +543,7 @@ export default function CoverLetterPage() {
                     <Button 
                       size="lg" 
                       className="rounded-full w-24 h-24 bg-primary hover:bg-primary/90 hover:scale-105 transition-all duration-300 shadow-lg"
-                      onClick={startRecording}
+                      onClick={() => micCheck.guard(() => void startRecording())}
                       disabled={acquiringMic}
                       data-testid="button-start-recording"
                     >
@@ -560,6 +564,11 @@ export default function CoverLetterPage() {
                   <div className="mt-8 text-sm text-slate-500 font-medium">
                     {!recording ? "마이크 버튼을 눌러 녹음을 시작하세요" : "녹음 중입니다. 최대 10분까지 녹음할 수 있습니다."}
                   </div>
+                  {!recording && (
+                    <Button variant="link" size="sm" className="mt-1 text-slate-500" onClick={micCheck.openTest} data-testid="button-mic-check">
+                      마이크·음성 인식 테스트
+                    </Button>
+                  )}
                 </TabsContent>
                 
                 <TabsContent value="upload" className="py-16 border-2 border-dashed border-slate-200 rounded-xl bg-slate-50/50 hover:bg-slate-50 transition-colors flex flex-col items-center justify-center">

@@ -20,6 +20,7 @@ import type { CameraMetrics } from "@/lib/camera-analysis"
 import { useCameraAnalysis, type CameraHint } from "@/lib/use-camera-analysis"
 import { cameraLabel } from "@/lib/camera-devices"
 import { createAudioRecorder, openMicrophone } from "@/lib/audio-recording"
+import { useMicCheckGate } from "@/components/audio/mic-check-dialog"
 
 /** 한 답변의 최대 녹음 시간 (넘으면 자동으로 답변 완료) */
 const MAX_ANSWER_SECONDS = 3 * 60
@@ -74,6 +75,8 @@ export default function InterviewLivePage() {
   const [seconds, setSeconds] = useState(0)
   const [askingId, setAskingId] = useState<number | null>(null)
   const [cameraOn, setCameraOn] = useState(false)
+  // 면접 시작 전 마이크·음성 인식 테스트 (건너뛸 수 있음)
+  const micCheck = useMicCheckGate("면접 시작하기")
   const camera = useCameraAnalysis()
 
   const mountedRef = useRef(true)
@@ -296,6 +299,7 @@ export default function InterviewLivePage() {
 
   return (
     <div className="max-w-3xl mx-auto space-y-6 animate-in fade-in duration-500">
+      {micCheck.dialog}
       <div className="flex items-center gap-4">
         <Link
           href="/interviews"
@@ -409,8 +413,11 @@ export default function InterviewLivePage() {
                 </div>
                 <Switch checked={cameraOn} onCheckedChange={setCameraOn} aria-label="카메라로 자세·시선 분석" />
               </div>
-              <Button size="lg" className="w-full" onClick={() => void begin()}>
+              <Button size="lg" className="w-full" onClick={() => micCheck.guard(() => void begin())}>
                 <Mic className="w-5 h-5 mr-2" />{resuming ? "이어서 시작" : "면접 시작"}
+              </Button>
+              <Button variant="link" size="sm" className="w-full text-muted-foreground" onClick={micCheck.openTest}>
+                마이크·음성 인식 테스트
               </Button>
             </div>
           )}

@@ -94,7 +94,11 @@ const MIN_CLEAN_SECONDS = 0.5;
  *   raw   — 원본 길이 그대로 (녹음 길이·말 속도 계산용)
  *   clean — STT용 전처리본. 필터를 못 쓰는 ffmpeg이거나 결과가 비면 raw를 쓴다.
  */
-async function convertToWav(buffer: Buffer, originalName: string): Promise<{ raw: Buffer; clean: Buffer }> {
+async function convertToWav(
+  buffer: Buffer,
+  originalName: string,
+  maxSeconds: number = MAX_AUDIO_SECONDS,
+): Promise<{ raw: Buffer; clean: Buffer }> {
   const id = `${Date.now()}_${Math.random().toString(36).slice(2)}`;
   const inputExtension = path.extname(originalName).toLowerCase() || ".webm";
   const inputPath = path.join(os.tmpdir(), `audio_${id}${inputExtension}`);
@@ -104,7 +108,7 @@ async function convertToWav(buffer: Buffer, originalName: string): Promise<{ raw
   const run = (args: string[]) => execFileAsync("ffmpeg", [
     "-hide_banner", "-loglevel", "error", "-y",
     "-i", inputPath,
-    "-t", String(MAX_AUDIO_SECONDS),
+    "-t", String(Math.min(maxSeconds, MAX_AUDIO_SECONDS)),
     ...args,
   ], { maxBuffer: 1024 * 1024, timeout: 90_000 });
   try {
@@ -231,9 +235,9 @@ export function wavDurationSeconds(wav: Buffer): number | null {
 export async function transcribeUploadDetailed(
   file: { buffer: Buffer; originalname: string },
   log: { warn: (obj: object, msg: string) => void },
-  options: { prompt?: string } = {},
+  options: { prompt?: string; maxSeconds?: number } = {},
 ): Promise<{ text: string; durationSeconds: number | null }> {
-  const { raw, clean } = await convertToWav(file.buffer, file.originalname);
+  const { raw, clean } = await convertToWav(file.buffer, file.originalname, options.maxSeconds);
   const client = getTranscriptionClient();
   const sttModel = (await getSetting("ai_stt_model"))?.trim() || DEFAULT_STT_MODEL;
   const transcription = await transcribeWav(client, clean, sttModel, options.prompt);

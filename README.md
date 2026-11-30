@@ -83,6 +83,7 @@ AI 외부 서비스·브라우저 모델:
 | [`/interviews/:id`](artifacts/job-doc-check/src/pages/interview-detail.tsx) | 답변 작성·음성 답변, 피드백과 꼬리 질문, 말버릇·카메라 자세 분석, 종합 평가 | [`interviews.ts`](artifacts/api-server/src/routes/interviews.ts) |
 | [`/interviews/:id/live`](artifacts/job-doc-check/src/pages/interview-live.tsx) | 실시간 대화형 AI 모의 면접 (질문 음성 읽기 + 음성 답변, 카메라 자세·시선 분석) | [`interviews.ts`](artifacts/api-server/src/routes/interviews.ts) |
 | [`/cover-letter`](artifacts/job-doc-check/src/pages/cover-letter.tsx) | 음성 자기소개서: 안내 질문에 녹음으로 답하면 받아 적어 자기소개서로 정리 | [`cover-letter.ts`](artifacts/api-server/src/routes/cover-letter.ts) |
+| 녹음 전 [마이크·음성 인식 테스트](artifacts/job-doc-check/src/components/audio/mic-check-dialog.tsx) | 실시간 면접·음성 자소서의 첫 녹음 전에 샘플 문장을 읽게 해 인식 정확도와 놓친 글자를 보여 줌. 건너뛰기·"다음부터 건너뛰기" 가능, 버튼으로 언제든 다시 테스트 | [`speech-check.ts`](artifacts/api-server/src/routes/speech-check.ts) |
 | [`/subscription`](artifacts/job-doc-check/src/pages/subscription.tsx) | 구독 플랜(Free·베이직·프리미엄) 확인·변경, 월 심사 한도 | [`subscription.ts`](artifacts/api-server/src/routes/subscription.ts) |
 
 ### 관리자 전용
