@@ -57,7 +57,9 @@ const MIN_SPOKEN_ANSWER_LENGTH = 2;
  * 면접 답변 받아쓰기 문체 예시. STT가 "음·어" 같은 군말을 지우지 않고 그대로 적도록 유도해
  * 말버릇 분석이 가능하게 한다. (예시 문장이 결과에 섞이지 않게 짧게 둔다)
  */
-const VERBATIM_TRANSCRIPTION_PROMPT = "음, 어… 네. 저는 그, 이제 프로젝트에서 백엔드를 맡았는데요.";
+// 군말까지 받아 적게 하는 문체 예시. 예시에 "이제·그" 같은 습관어를 넣으면 STT가 그 단어를
+// 무음 구간에 끝없이 반복해 적는 일이 잦아 간투사(음·어)만 보여준다.
+const VERBATIM_TRANSCRIPTION_PROMPT = "음, 어… 네. 저는 프로젝트에서 백엔드를 맡았습니다.";
 
 function parseId(params: unknown, schema: typeof GetInterviewParams) {
   return schema.safeParse(params);

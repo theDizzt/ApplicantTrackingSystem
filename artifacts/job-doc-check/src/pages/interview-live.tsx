@@ -19,18 +19,12 @@ import { difficultyLabel } from "@/lib/interview-labels"
 import type { CameraMetrics } from "@/lib/camera-analysis"
 import { useCameraAnalysis, type CameraHint } from "@/lib/use-camera-analysis"
 import { cameraLabel } from "@/lib/camera-devices"
+import { createAudioRecorder, openMicrophone } from "@/lib/audio-recording"
 
 /** 한 답변의 최대 녹음 시간 (넘으면 자동으로 답변 완료) */
 const MAX_ANSWER_SECONDS = 3 * 60
 
 type Phase = "intro" | "asking" | "recording" | "processing" | "error" | "finishing"
-
-const getSupportedMimeType = () => {
-  for (const type of ["audio/webm", "audio/mp4", "audio/ogg"]) {
-    if (typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(type)) return type
-  }
-  return ""
-}
 
 const CAMERA_HINT: Record<Exclude<CameraHint, null>, { text: string; className: string }> = {
   ok: { text: "카메라를 잘 보고 있어요", className: "bg-emerald-600/80" },
@@ -177,8 +171,7 @@ export default function InterviewLivePage() {
     const stream = streamRef.current
     const questionId = questionIdRef.current
     if (!stream || questionId == null) return
-    const mimeType = getSupportedMimeType()
-    const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined)
+    const recorder = createAudioRecorder(stream)
     recorderRef.current = recorder
     chunksRef.current = []
     discardRef.current = false
@@ -238,7 +231,7 @@ export default function InterviewLivePage() {
       return
     }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      const stream = await openMicrophone()
       if (!mountedRef.current) {
         stream.getTracks().forEach(track => track.stop())
         return

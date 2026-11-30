@@ -659,6 +659,30 @@ describe("live (voice) interview", () => {
     expect(response.body.session.questions[0].answerSeconds).toBe(12);
   });
 
+  it("retries STT without the filler prompt when the transcript falls into a repetition loop", async () => {
+    const looped = "예전에는 일일이 검색했는데 " + "이제, ".repeat(80);
+    const fixed = "예전에는 일일이 검색했는데 이제 바로 찾습니다.";
+    mocks.transcribeCreate.mockResolvedValueOnce({ text: looped }).mockResolvedValueOnce({ text: fixed });
+    mocks.aiCreate.mockResolvedValue({ choices: [{ message: { content: JSON.stringify({ score: 70, feedback: "좋습니다.", followUp: "" }) } }] });
+    const answered = { ...base, answer: fixed, score: 70, feedback: "좋습니다." };
+    setSelectResults([
+      [liveSession], [{ title: "이력서" }], [company], [base],
+      [company],
+      [liveSession], [{ title: "이력서" }], [company], [answered],
+    ]);
+
+    const response = await request(makeApp())
+      .post("/interviews/11/live/answers/41")
+      .set("x-user-id", "1")
+      .attach("audio", Buffer.from("a"), { filename: "answer.webm", contentType: "audio/webm" });
+
+    expect(response.status).toBe(200);
+    expect(mocks.transcribeCreate).toHaveBeenCalledTimes(2);
+    expect(mocks.transcribeCreate.mock.calls[1][0].prompt).toBeUndefined();
+    const updated = vi.mocked(mocks.update).mock.results[0].value as { set: ReturnType<typeof vi.fn> };
+    expect(updated.set).toHaveBeenCalledWith(expect.objectContaining({ answer: fixed }));
+  });
+
   it("adds a short speech-habit summary to the overall evaluation prompt and none for text interviews", async () => {
     const answeredBase = { ...base, answer: "음 어 이제 협업했습니다.", answerSeconds: 10, score: 70, feedback: "f" };
     mocks.aiCreate.mockResolvedValue({ choices: [{ message: { content: JSON.stringify({ overallScore: 70, overallFeedback: "군말이 조금 있습니다." }) } }] });

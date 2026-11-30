@@ -18,16 +18,7 @@ import { useLocation } from 'wouter';
 import { trackEvent } from '@/lib/analytics';
 import { LiveWaveform } from '@/components/audio/live-waveform';
 import { AudioPlayer } from '@/components/audio/audio-player';
-
-const getSupportedMimeType = () => {
-  const types = ['audio/webm', 'audio/mp4', 'audio/ogg'];
-  for (const type of types) {
-    if (typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(type)) {
-      return type;
-    }
-  }
-  return '';
-};
+import { createAudioRecorder, openMicrophone } from '@/lib/audio-recording';
 
 const formatTime = (seconds: number) => {
   const m = Math.floor(seconds / 60).toString().padStart(2, '0');
@@ -157,7 +148,7 @@ export default function CoverLetterPage() {
     if (acquiringMic || recording) return;
     setAcquiringMic(true);
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await openMicrophone();
       if (!mountedRef.current) {
         stream.getTracks().forEach(track => track.stop());
         return;
@@ -165,8 +156,7 @@ export default function CoverLetterPage() {
       streamRef.current = stream;
       setLiveStream(stream);
       
-      const mimeType = getSupportedMimeType();
-      const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+      const recorder = createAudioRecorder(stream);
       mediaRecorderRef.current = recorder;
       chunksRef.current = [];
       
