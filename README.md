@@ -125,6 +125,18 @@ Windows에서 바로 실행하려면 `dev-windows.bat`을 사용하세요. 처�
 
 Docker 실행은 [docs/DOCKER.md](docs/DOCKER.md), HTTPS 호스팅(도메인 인증서·Cloudflare Tunnel·휴대폰 녹음 테스트)은 [docs/HTTPS.md](docs/HTTPS.md), VS Code 환경은 [docs/VS_CODE.md](docs/VS_CODE.md)를 참고하세요. 자세한 구조는 [docs/SYSTEM.md](docs/SYSTEM.md)와 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)에 있습니다.
 
+### 테스트 품질 기록
+
+테스트를 실행하면 기능별 **정확도**(최근 실행 통과율)와 **신뢰성**(같은 코드로 반복 실행해도 매번 통과한 비율)이 업데이트 번호별로 [docs/test-metrics](docs/test-metrics/README.md)에 자동 기록됩니다. 업데이트 번호는 커밋 제목 `Update N`에서 읽고, 커밋 전 변경은 다음 번호로 기록합니다.
+
+```bash
+pnpm test                          # 한 번 실행 (자동 기록)
+pnpm run test:metrics              # 3회 반복 실행해 신뢰성 측정
+pnpm run test:metrics -- --runs 5 --only api-server
+```
+
+테스트 파일과 기능의 연결은 [`scripts/test-metrics/features.mjs`](scripts/test-metrics/features.mjs)에서 관리합니다. 기록을 끄려면 `TEST_METRICS=0`, CI에서 켜려면 `TEST_METRICS=1`을 설정하세요.
+
 ## 추가 개발 계획
 
 **1. 불합격 원인 분석** — 왜 떨어졌는지 예상되는 이유를 짚어주는 것을 핵심 기능으로 삼습니다.

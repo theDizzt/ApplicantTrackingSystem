@@ -1,0 +1,121 @@
+[
+  {
+    "update": "Update 53",
+    "number": 53,
+    "baseCommit": "ac2e091",
+    "inProgress": true,
+    "lastRunAt": "2026-12-01T12:21:31.665Z",
+    "total": {
+      "tests": 328,
+      "passed": 326,
+      "failed": 2,
+      "skipped": 9,
+      "accuracy": 99.4,
+      "reliability": 99.4,
+      "flaky": 0,
+      "runs": 1,
+      "avgDurationMs": 10.3
+    },
+    "features": {
+      "이력서 관리": {
+        "tests": 36,
+        "passed": 35,
+        "failed": 1,
+        "skipped": 0,
+        "accuracy": 97.2,
+        "reliability": 97.2,
+        "flaky": 0,
+        "runs": 1,
+        "avgDurationMs": 9
+      },
+      "음성 자기소개서·음성 인식": {
+        "tests": 22,
+        "passed": 22,
+        "failed": 0,
+        "skipped": 0,
+        "accuracy": 100,
+        "reliability": 100,
+        "flaky": 0,
+        "runs": 1,
+        "avgDurationMs": 55.2
+      },
+      "지원 회사·공고 수집": {
+        "tests": 79,
+        "passed": 79,
+        "failed": 0,
+        "skipped": 0,
+        "accuracy": 100,
+        "reliability": 100,
+        "flaky": 0,
+        "runs": 1,
+        "avgDurationMs": 3
+      },
+      "지원 일정": {
+        "tests": 14,
+        "passed": 14,
+        "failed": 0,
+        "skipped": 0,
+        "accuracy": 100,
+        "reliability": 100,
+        "flaky": 0,
+        "runs": 1,
+        "avgDurationMs": 1.6
+      },
+      "AI 서류 심사": {
+        "tests": 30,
+        "passed": 30,
+        "failed": 0,
+        "skipped": 0,
+        "accuracy": 100,
+        "reliability": 100,
+        "flaky": 0,
+        "runs": 1,
+        "avgDurationMs": 11.6
+      },
+      "AI 면접 연습": {
+        "tests": 93,
+        "passed": 93,
+        "failed": 0,
+        "skipped": 0,
+        "accuracy": 100,
+        "reliability": 100,
+        "flaky": 0,
+        "runs": 1,
+        "avgDurationMs": 6.1
+      },
+      "AI 호출 관리": {
+        "tests": 13,
+        "passed": 12,
+        "failed": 1,
+        "skipped": 0,
+        "accuracy": 92.3,
+        "reliability": 92.3,
+        "flaky": 0,
+        "runs": 1,
+        "avgDurationMs": 12
+      },
+      "관리자·구독": {
+        "tests": 38,
+        "passed": 38,
+        "failed": 0,
+        "skipped": 0,
+        "accuracy": 100,
+        "reliability": 100,
+        "flaky": 0,
+        "runs": 1,
+        "avgDurationMs": 13.6
+      },
+      "서버 기동·분석 도구": {
+        "tests": 3,
+        "passed": 3,
+        "failed": 0,
+        "skipped": 9,
+        "accuracy": 100,
+        "reliability": 100,
+        "flaky": 0,
+        "runs": 1,
+        "avgDurationMs": 1.4
+      }
+    }
+  }
+]

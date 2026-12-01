@@ -14,5 +14,7 @@ export default defineConfig({
     environment: 'jsdom',
     include: ['src/**/*.test.{ts,tsx}'],
     setupFiles: ['src/test/setup.ts'],
+    // 기능별 정확도·신뢰성 자동 기록 (docs/test-metrics). 끄기: TEST_METRICS=0
+    reporters: ['default', path.resolve(import.meta.dirname, '../../scripts/test-metrics/vitest-reporter.mjs')],
   },
 });
