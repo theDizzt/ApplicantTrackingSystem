@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { corpusCer, levenshtein, normalizeForCer, normalizeSpacing, pearson, spearman } from "./metrics";
+import {
+  bootstrapCi,
+  corpusCer,
+  levenshtein,
+  mean,
+  normalizeForCer,
+  normalizeSpacing,
+  pearson,
+  spearman,
+  wilsonInterval,
+} from "./metrics";
 
 describe("AI 평가 지표", () => {
   it("편집 거리를 글자 단위로 센다 (한글 포함)", () => {
@@ -31,5 +41,28 @@ describe("AI 평가 지표", () => {
     expect(pearson([1, 2, 3, 4], [1, 4, 9, 100])).toBeLessThan(1);
     // 동점은 평균 순위
     expect(spearman([1, 1, 2], [1, 1, 2])).toBeCloseTo(1);
+  });
+
+  it("부트스트랩 신뢰구간은 점추정값을 감싸고, 표본이 많을수록 좁아지며, 같은 입력이면 같은 결과다", () => {
+    const small = Array.from({ length: 30 }, (_, i) => (i % 3 === 0 ? 0 : 1));
+    const large = Array.from({ length: 600 }, (_, i) => (i % 3 === 0 ? 0 : 1));
+    const ciSmall = bootstrapCi(small, mean)!;
+    const ciLarge = bootstrapCi(large, mean)!;
+    expect(ciSmall[0]).toBeLessThan(mean(small));
+    expect(ciSmall[1]).toBeGreaterThan(mean(small));
+    expect(ciLarge[1] - ciLarge[0]).toBeLessThan(ciSmall[1] - ciSmall[0]);
+    expect(bootstrapCi(small, mean)).toEqual(ciSmall);
+    expect(bootstrapCi([1], mean)).toBeNull();
+  });
+
+  it("윌슨 구간은 100% 성공에서도 폭이 남는다", () => {
+    const [lo, hi] = wilsonInterval(30, 30)!;
+    expect(hi).toBe(1);
+    expect(lo).toBeGreaterThan(0.85);
+    expect(lo).toBeLessThan(0.9);
+    const [lo2, hi2] = wilsonInterval(50, 100)!;
+    expect(lo2).toBeCloseTo(0.404, 2);
+    expect(hi2).toBeCloseTo(0.596, 2);
+    expect(wilsonInterval(0, 0)).toBeNull();
   });
 });

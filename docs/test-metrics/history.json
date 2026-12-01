@@ -241,31 +241,61 @@
       "이미지 OCR": {
         "feature": "지원 회사·공고 수집",
         "score": 98.5,
+        "ci": null,
         "scoreLabel": "문자 정확도 (1-CER)",
         "successRate": 100,
-        "scoreRange": null,
+        "successCi": null,
+        "repeat": {
+          "n": 1,
+          "mean": 98.5,
+          "sd": 0,
+          "min": 98.5,
+          "max": 98.5
+        },
         "samples": 3,
         "model": "qwen3-vl-32b",
+        "endpoint": null,
+        "configHash": null,
         "dataset": "Jiwon-Kang/OCR-Synthetic-Rendered-Korean-200K"
       },
       "맞춤법 검토": {
         "feature": "이력서 관리",
         "score": 66.7,
+        "ci": null,
         "scoreLabel": "정답 문장 일치율",
         "successRate": 100,
-        "scoreRange": null,
+        "successCi": null,
+        "repeat": {
+          "n": 1,
+          "mean": 66.7,
+          "sd": 0,
+          "min": 66.7,
+          "max": 66.7
+        },
         "samples": 3,
         "model": "gemma-4-31b",
+        "endpoint": null,
+        "configHash": null,
         "dataset": "jaban/err_spelling_kor"
       },
       "음성 받아쓰기": {
         "feature": "음성 자기소개서·음성 인식",
         "score": 95.3,
+        "ci": null,
         "scoreLabel": "문자 정확도 (1-CER)",
         "successRate": 100,
-        "scoreRange": null,
+        "successCi": null,
+        "repeat": {
+          "n": 1,
+          "mean": 95.3,
+          "sd": 0,
+          "min": 95.3,
+          "max": 95.3
+        },
         "samples": 3,
         "model": "whisper-large-v3-turbo",
+        "endpoint": null,
+        "configHash": null,
         "dataset": "google/fleurs (ko_kr)"
       }
     }

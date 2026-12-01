@@ -79,26 +79,29 @@
 Hugging Face 공개 검증 데이터의 정답과 실제 AI 기능(서비스와 같은 코드·프롬프트·모델)의 결과를 비교합니다.
 표본은 검증 세트 전체에서 고르게 뽑은 같은 행을 매번 쓰므로 업데이트끼리 비교할 수 있습니다. 실제 API를 호출하므로 비용이 듭니다.
 
-| 지표 | 계산 방법 |
+| 항목 | 뜻 |
 |---|---|
-| **점수** | 평가마다 대표 지표 (0~100, 높을수록 좋음). 문자 정확도 = 1 − CER(공백·문장부호를 뺀 글자 오류율) |
-| **호출 성공률** | 오류 없이 결과를 낸 표본 ÷ 전체 표본 (AI 호출 신뢰성) |
-| **점수 범위** | 같은 코드로 여러 번 평가했을 때 점수의 최저~최고 (AI 응답의 흔들림) |
+| **점수 [95% CI]** | 대표 지표(0~100, 높을수록 좋음)와 부트스트랩 95% 신뢰구간. 표본을 다시 뽑아도 점수가 대체로 이 범위 안에 든다는 뜻 |
+| **반복 평가** | 같은 평가 설정으로 여러 번 평가한 점수의 평균 ± 표준편차 (AI 응답의 흔들림). `pnpm run eval -- --runs 3` |
+| **이전 대비** | ▲/▼ 신뢰구간이 겹치지 않는 의미 있는 변화 · ≈ 구간이 겹쳐 우연일 수 있는 차이 · ⚙ 평가 설정이 바뀜 |
+| **호출 성공률** | 오류 없이 결과를 낸 표본 ÷ 전체 표본과 윌슨 95% 신뢰구간 (AI 호출 신뢰성) |
+| **무효 회차** | AI 서버 차단으로 중단됐거나 호출 성공률이 90% 미만인 회차. 일부 표본만으로 낸 점수라 점수·반복 통계·추이에서 빼고 횟수만 센다 |
+| **설정** | 모델 · AI 서버 · 평가 대상 코드(프롬프트 포함) 해시 · 데이터 · 표본 수를 묶은 지문. 같으면 점수 차이는 AI의 흔들림, 다르면 설정 변경의 영향 |
 
 ### 평가별 최신 결과
 
-| 기능 | 평가 | 점수 | 호출 성공률 | 점수 범위 | 세부 지표 | 모델 | 데이터 (표본) | 측정 |
-|---|---|---:|---:|---|---|---|---|---|
-| 이력서 관리 | 맞춤법 검토 | **66.7**<br><sub>정답 문장 일치율</sub> | 100.0% | 1회 | 교정 전 CER 0.1644, 교정 후 CER 0.0548, 오류 감소율 0.6667, 평균 ms 2211 | gemma-4-31b | [jaban/err_spelling_kor](https://huggingface.co/datasets/jaban/err_spelling_kor) val (3) | Update 54 |
-| 음성 자기소개서·음성 인식 | 음성 받아쓰기 | **95.3**<br><sub>문자 정확도 (1-CER)</sub> | 100.0% | 1회 | CER 0.0467, 평균 ms 1029, 처리시간/음성길이 0.08 | whisper-large-v3-turbo | [google/fleurs (ko_kr)](https://huggingface.co/datasets/google/fleurs) validation (3) | Update 54 |
-| 지원 회사·공고 수집 | 이미지 OCR | **98.5**<br><sub>문자 정확도 (1-CER)</sub> | 100.0% | 1회 | CER 0.0153, 평균 ms 1544 | qwen3-vl-32b | [Jiwon-Kang/OCR-Synthetic-Rendered-Korean-200K](https://huggingface.co/datasets/Jiwon-Kang/OCR-Synthetic-Rendered-Korean-200K) validation (3) | Update 54 |
-| AI 서류 심사 | 직무 문장 유사도 | — | — | — | — | — | — | Update 54 건너뜀: 임베딩 모델이 설정되지 않아 건너뜀 (관리자 AI 설정 ai_embedding_model) |
+| 기능 | 평가 | 점수 [95% CI] | 반복 평가 | 이전 대비 | 호출 성공률 | 세부 지표 | 설정 | 데이터 (표본) | 측정 |
+|---|---|---:|---|---|---:|---|---|---|---|
+| 이력서 관리 | 맞춤법 검토 | **66.7** <br><sub>정답 문장 일치율</sub> | 1회 | 첫 측정 | 100.0% | 교정 전 CER 0.1644, 교정 후 CER 0.0548, 오류 감소율 0.6667, 평균 ms 2211 | gemma-4-31b | [jaban/err_spelling_kor](https://huggingface.co/datasets/jaban/err_spelling_kor) val (3) | Update 54 |
+| 음성 자기소개서·음성 인식 | 음성 받아쓰기 | **95.3** <br><sub>문자 정확도 (1-CER)</sub> | 1회 | 첫 측정 | 100.0% | CER 0.0467, 평균 ms 1029, 처리시간/음성길이 0.08 | whisper-large-v3-turbo | [google/fleurs (ko_kr)](https://huggingface.co/datasets/google/fleurs) validation (3) | Update 54 |
+| 지원 회사·공고 수집 | 이미지 OCR | **98.5** <br><sub>문자 정확도 (1-CER)</sub> | 1회 | 첫 측정 | 100.0% | CER 0.0153, 평균 ms 1544 | qwen3-vl-32b | [Jiwon-Kang/OCR-Synthetic-Rendered-Korean-200K](https://huggingface.co/datasets/Jiwon-Kang/OCR-Synthetic-Rendered-Korean-200K) validation (3) | Update 54 |
+| AI 서류 심사 | 직무 문장 유사도 | — | — | — | — | — | — | — | Update 54 건너뜀: 임베딩 모델이 설정되지 않아 건너뜀 (관리자 AI 설정 ai_embedding_model) |
 
-### 업데이트별 추이 (점수 / 호출 성공률, 최근 1개)
+### 업데이트별 추이 (점수 [95% CI], 최근 1개)
 
 | 평가 | #54 |
 |---|---:|
-| 맞춤법 검토 | 66.7 / 100.0% |
-| 음성 받아쓰기 | 95.3 / 100.0% |
-| 이미지 OCR | 98.5 / 100.0% |
+| 맞춤법 검토 | 66.7 |
+| 음성 받아쓰기 | 95.3 |
+| 이미지 OCR | 98.5 |
 | 직무 문장 유사도 | — |

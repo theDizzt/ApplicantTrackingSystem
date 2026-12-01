@@ -12,6 +12,8 @@ export default defineConfig({
     environment: "node",
     include: ["src/**/*.eval.ts"],
     setupFiles: ["src/evals/setup.ts"],
+    // 개발 서버와 AI 차단 상태(쉬는 시간)를 공유한다 (lib/openai.ts PERSIST_AI_BLOCK)
+    env: { AI_EVAL: "1" },
     // AI 호출은 서버 공용 대기열로 순서대로 돌기 때문에 파일도 하나씩 실행한다.
     fileParallelism: false,
     testTimeout: 60 * 60_000,

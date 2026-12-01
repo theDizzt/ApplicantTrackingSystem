@@ -9,7 +9,7 @@
     "build:frontend": "pnpm --filter @workspace/job-doc-check run build",
     "test": "pnpm --filter @workspace/api-server --filter @workspace/job-doc-check run test",
     "test:metrics": "node scripts/test-metrics/run.mjs",
-    "eval": "pnpm --filter @workspace/api-server run eval",
+    "eval": "node scripts/test-metrics/run.mjs --eval",
     "typecheck:libs": "tsc --build",
     "typecheck:frontend": "pnpm --filter @workspace/job-doc-check run typecheck",
     "typecheck": "pnpm run typecheck:libs && pnpm -r --filter \"./artifacts/**\" --filter \"./scripts\" --if-present run typecheck"

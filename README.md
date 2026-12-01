@@ -141,17 +141,25 @@ pnpm run test:metrics -- --runs 5 --only api-server
 
 실제 AI 기능을 Hugging Face 공개 검증 데이터의 정답과 비교해 채점하고, 같은 문서에 업데이트별로 기록합니다. 실제 API를 호출해 비용이 들기 때문에 `pnpm test`와 분리되어 있습니다.
 
-| 기능 | 평가 대상 코드 | 데이터 | 점수 |
-|---|---|---|---|
-| 음성 인식 | [`transcribeUploadDetailed`](artifacts/api-server/src/lib/audio-transcription.ts) | [google/fleurs](https://huggingface.co/datasets/google/fleurs) `ko_kr` validation | 문자 정확도 (1−CER) |
-| 이미지 OCR | [`ocrImageBuffer`](artifacts/api-server/src/lib/vision-ocr.ts) | [Jiwon-Kang/OCR-Synthetic-Rendered-Korean-200K](https://huggingface.co/datasets/Jiwon-Kang/OCR-Synthetic-Rendered-Korean-200K) validation | 문자 정확도 (1−CER) |
-| 맞춤법 검토 | [`spellcheckTexts`](artifacts/api-server/src/lib/spellcheck.ts) | [jaban/err_spelling_kor](https://huggingface.co/datasets/jaban/err_spelling_kor) val | 정답 문장 일치율, 오류 감소율 |
-| 직무 문장 유사도 | [`jobSimilarityScore`](artifacts/api-server/src/lib/similarity.ts) | [klue/klue](https://huggingface.co/datasets/klue/klue) `sts` validation | 사람 평가와의 피어슨·스피어만 상관 |
+| 기능 | 평가 대상 코드 | 데이터 | 점수 | 기본 표본 |
+|---|---|---|---|---:|
+| 음성 인식 | [`transcribeUploadDetailed`](artifacts/api-server/src/lib/audio-transcription.ts) | [google/fleurs](https://huggingface.co/datasets/google/fleurs) `ko_kr` validation | 문자 정확도 (1−CER) | 100 |
+| 이미지 OCR | [`ocrImageBuffer`](artifacts/api-server/src/lib/vision-ocr.ts) | [Jiwon-Kang/OCR-Synthetic-Rendered-Korean-200K](https://huggingface.co/datasets/Jiwon-Kang/OCR-Synthetic-Rendered-Korean-200K) validation | 문자 정확도 (1−CER) | 100 |
+| 맞춤법 검토 | [`spellcheckTexts`](artifacts/api-server/src/lib/spellcheck.ts) | [jaban/err_spelling_kor](https://huggingface.co/datasets/jaban/err_spelling_kor) val | 정답 문장 일치율, 오류 감소율 | 300 |
+| 직무 문장 유사도 | [`jobSimilarityScore`](artifacts/api-server/src/lib/similarity.ts) | [klue/klue](https://huggingface.co/datasets/klue/klue) `sts` validation | 사람 평가와의 피어슨·스피어만 상관 | 519 (전체) |
 
 ```bash
-pnpm run eval                      # 평가마다 표본 30개 (EVAL_SAMPLES로 조절)
-EVAL_SAMPLES=100 pnpm run eval
+pnpm run eval                      # 모든 평가 1회
+pnpm run eval -- --runs 3          # 3회 반복해 점수 평균 ± 표준편차(AI 응답의 흔들림) 기록
+pnpm run eval -- --only stt        # 평가 하나만 (stt, ocr, spellcheck, similarity)
+EVAL_SAMPLES=20 pnpm run eval      # 표본 수를 모든 평가에 일괄 지정 (빠른 확인용)
 ```
+
+**결과를 믿을 수 있게 하는 장치**
+- **95% 신뢰구간**: 점수마다 부트스트랩 신뢰구간을, 호출 성공률에는 윌슨 신뢰구간을 붙입니다. 업데이트 간 점수 변화는 두 구간이 겹치지 않을 때만 ▲/▼(의미 있는 변화)로, 겹치면 ≈(우연일 수 있음)로 표시합니다.
+- **평가 설정 지문**: 모델 · AI 서버 · 평가 대상 코드(프롬프트 포함) · 데이터 · 표본 수를 묶은 해시를 남깁니다. 설정이 같으면 점수 차이는 AI의 흔들림, 다르면 설정 변경의 영향(⚙)으로 구분합니다. 반복 통계는 같은 설정끼리만 모읍니다.
+- **무효 회차**: AI 서버 차단으로 중단됐거나 호출 성공률이 90%(`EVAL_MIN_SUCCESS`) 미만인 회차는 점수·통계·추이에서 빼고 횟수만 남깁니다.
+- **AI 서버 차단 보호**: 평가는 개발 서버와 차단 상태(쉬는 시간)를 공유합니다. 차단 중이면 시작하지 않고, 평가 중 차단되면 즉시 멈춥니다. 이 AI 서버는 키당 동시 요청이 2개가 되면 차단하므로, **평가하는 동안에는 개발 서버에서 AI 기능을 쓰지 마세요.**
 
 - 루트 `.env`를 읽고, DB에 연결되면 관리자 AI 설정(모델)을 그대로 씁니다. 키가 없는 평가는 건너뛴 이유와 함께 기록됩니다.
 - 표본은 검증 세트 전체에서 고르게 뽑은 같은 행을 매번 써서 업데이트끼리 비교할 수 있고, 받은 데이터는 `artifacts/api-server/.eval-cache/`에 저장됩니다(커밋 안 함). 비공개 데이터셋은 `HF_TOKEN`을 설정하세요.

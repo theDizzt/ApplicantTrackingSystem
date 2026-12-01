@@ -52,7 +52,11 @@ function persistBlock(until: number): void {
   try { writeFileSync(AI_BLOCK_FILE, String(until)); } catch { /* 기록 실패는 무시 (메모리 값으로 동작) */ }
 }
 
-let aiBlockedUntil = process.env.VITEST ? 0 : readPersistedBlock();
+// 단위 테스트는 파일을 건드리지 않는다. 단, 실제 AI 서버를 부르는 정확도 평가(AI_EVAL=1)는
+// 개발 서버와 같은 키를 쓰므로 차단 상태를 함께 읽고 남긴다(차단 중 재호출로 경고가 쌓이지 않도록).
+const PERSIST_AI_BLOCK = !process.env.VITEST || process.env.AI_EVAL === "1";
+
+let aiBlockedUntil = PERSIST_AI_BLOCK ? readPersistedBlock() : 0;
 
 export function aiBlockedMessage(now: number = Date.now()): string | null {
   if (now >= aiBlockedUntil) return null;
@@ -73,7 +77,7 @@ async function noteBlockIfAny(response: Response): Promise<void> {
   const body = await response.clone().text().catch(() => "");
   if (/security_policy_blocked/.test(body)) {
     aiBlockedUntil = Date.now() + AI_BLOCK_COOLDOWN_MS;
-    if (!process.env.VITEST) persistBlock(aiBlockedUntil);
+    if (PERSIST_AI_BLOCK) persistBlock(aiBlockedUntil);
     logger.warn({ cooldownSec: AI_BLOCK_COOLDOWN_MS / 1000, body: body.slice(0, 300) },
       "AI 서버 security_policy_blocked 수신 — 쉬는 시간 동안 AI 호출 중단");
   }

@@ -144,7 +144,8 @@ function openUpdate(file, state, now) {
 
 /**
  * AI 정확도 평가 결과를 현재 업데이트 기록에 합친다.
- * 같은 코드 상태에서 여러 번 평가하면 점수를 모아 범위(최저~최고)로 보여 준다(AI 응답의 흔들림 = 신뢰성).
+ * 같은 평가 설정(모델·서버·평가 대상 코드·데이터·표본 수 = result.configHash)으로 여러 번 평가하면
+ * 점수를 모아 평균·표준편차·범위로 보여 준다(AI 응답의 흔들림 = 신뢰성). 설정이 바뀌면 새로 모은다.
  * 건너뛰거나 실패한 평가는 이번 업데이트의 이전 결과를 남겨 두고 상태·이유만 바꾼다.
  * @param {{ key: string; file: string; feature: string; title: string; state: string; result?: any; error?: string; note?: string }[]} evals
  */
@@ -156,9 +157,23 @@ export async function recordEvals(evals) {
     const data = openUpdate(file, state, now);
     for (const e of evals) {
       const old = data.evals[e.key];
-      const sameCode = old && old.fingerprint === state.fingerprint;
-      const scores = sameCode ? [...(old.scores ?? [])] : [];
-      if (e.result) scores.push(e.result.score);
+      // 무효 회차(AI 서버 차단·호출 성공률 미달)는 품질이 아니라 장애를 잰 것이므로
+      // 점수 통계·대표 결과에 넣지 않고 invalidRuns 에만 남긴다. valid 가 없는 예전 기록은 유효로 본다.
+      const valid = e.result ? e.result.valid !== false : false;
+      const configHash = valid ? e.result.configHash : old?.configHash;
+      const sameConfig = old && old.configHash === configHash;
+      const scores = sameConfig ? [...(old.scores ?? [])] : [];
+      if (valid) scores.push(e.result.score);
+      const invalidRuns = [...(old?.invalidRuns ?? [])];
+      if (e.result && !valid) {
+        invalidRuns.push({
+          at: now,
+          reason: e.result.invalidReason,
+          succeeded: e.result.succeeded,
+          samples: e.result.samples,
+          configHash: e.result.configHash,
+        });
+      }
       const rec = {
         feature: e.feature,
         title: e.title,
@@ -166,12 +181,15 @@ export async function recordEvals(evals) {
         state: e.state,
         lastRunAt: now,
         fingerprint: state.fingerprint,
+        configHash,
         scores,
-        result: e.result ?? old?.result,
+        result: valid ? e.result : old?.result,
+        invalidRuns: invalidRuns.slice(-20),
       };
       if (e.error) rec.error = e.error;
       if (e.note) rec.note = e.note;
       if (!rec.result) delete rec.result;
+      if (!rec.invalidRuns.length) delete rec.invalidRuns;
       data.evals[e.key] = rec;
     }
     writeJson(file, data);
@@ -300,21 +318,7 @@ export function renderReport() {
       inProgress: u.inProgress,
       lastRunAt: u.lastRunAt,
       ...(tests.length ? u.summary ?? summarize(tests) : { total: null, features: {} }),
-      aiEvals: Object.fromEntries(
-        evals.map((e) => [
-          e.title,
-          {
-            feature: e.feature,
-            score: e.result.score,
-            scoreLabel: e.result.scoreLabel,
-            successRate: successRate(e.result),
-            scoreRange: scoreRange(e.scores),
-            samples: e.result.samples,
-            model: e.result.model,
-            dataset: e.result.dataset,
-          },
-        ]),
-      ),
+      aiEvals: Object.fromEntries(evals.map((e) => [e.title, historyEntry(e)])),
     };
   });
   writeJson(path.join(METRICS_DIR, "history.json"), history);
@@ -376,10 +380,13 @@ export function renderReport() {
   lines.push("## AI 정확도 평가", "");
   lines.push("Hugging Face 공개 검증 데이터의 정답과 실제 AI 기능(서비스와 같은 코드·프롬프트·모델)의 결과를 비교합니다.");
   lines.push("표본은 검증 세트 전체에서 고르게 뽑은 같은 행을 매번 쓰므로 업데이트끼리 비교할 수 있습니다. 실제 API를 호출하므로 비용이 듭니다.", "");
-  lines.push("| 지표 | 계산 방법 |", "|---|---|");
-  lines.push("| **점수** | 평가마다 대표 지표 (0~100, 높을수록 좋음). 문자 정확도 = 1 − CER(공백·문장부호를 뺀 글자 오류율) |");
-  lines.push("| **호출 성공률** | 오류 없이 결과를 낸 표본 ÷ 전체 표본 (AI 호출 신뢰성) |");
-  lines.push("| **점수 범위** | 같은 코드로 여러 번 평가했을 때 점수의 최저~최고 (AI 응답의 흔들림) |", "");
+  lines.push("| 항목 | 뜻 |", "|---|---|");
+  lines.push("| **점수 [95% CI]** | 대표 지표(0~100, 높을수록 좋음)와 부트스트랩 95% 신뢰구간. 표본을 다시 뽑아도 점수가 대체로 이 범위 안에 든다는 뜻 |");
+  lines.push("| **반복 평가** | 같은 평가 설정으로 여러 번 평가한 점수의 평균 ± 표준편차 (AI 응답의 흔들림). `pnpm run eval -- --runs 3` |");
+  lines.push("| **이전 대비** | ▲/▼ 신뢰구간이 겹치지 않는 의미 있는 변화 · ≈ 구간이 겹쳐 우연일 수 있는 차이 · ⚙ 평가 설정이 바뀜 |");
+  lines.push("| **호출 성공률** | 오류 없이 결과를 낸 표본 ÷ 전체 표본과 윌슨 95% 신뢰구간 (AI 호출 신뢰성) |");
+  lines.push("| **무효 회차** | AI 서버 차단으로 중단됐거나 호출 성공률이 90% 미만인 회차. 일부 표본만으로 낸 점수라 점수·반복 통계·추이에서 빼고 횟수만 센다 |");
+  lines.push("| **설정** | 모델 · AI 서버 · 평가 대상 코드(프롬프트 포함) 해시 · 데이터 · 표본 수를 묶은 지문. 같으면 점수 차이는 AI의 흔들림, 다르면 설정 변경의 영향 |", "");
 
   // 평가마다 가장 최근에 결과가 있는 업데이트의 값을 보여 준다.
   const latestEval = new Map();
@@ -395,28 +402,44 @@ export function renderReport() {
       });
     }
   }
+  /** 이 업데이트보다 앞에서 같은 평가를 마지막으로 측정한 결과 */
+  const previousEval = (title, update) => {
+    const idx = history.findIndex((h) => h.update === update);
+    for (let i = idx - 1; i >= 0; i--) if (history[i].aiEvals[title]) return history[i].aiEvals[title];
+    return null;
+  };
+
   if (!latestEval.size) {
     lines.push("아직 평가 기록이 없습니다. `pnpm run eval`을 실행하세요.", "");
   } else {
     lines.push("### 평가별 최신 결과", "");
-    lines.push("| 기능 | 평가 | 점수 | 호출 성공률 | 점수 범위 | 세부 지표 | 모델 | 데이터 (표본) | 측정 |");
-    lines.push("|---|---|---:|---:|---|---|---|---|---|");
+    lines.push("| 기능 | 평가 | 점수 [95% CI] | 반복 평가 | 이전 대비 | 호출 성공률 | 세부 지표 | 설정 | 데이터 (표본) | 측정 |");
+    lines.push("|---|---|---:|---|---|---:|---|---|---|---|");
     const entries = [...latestEval.values()].sort((a, b) => byFeatureOrder(a.feature, b.feature));
     for (const e of entries) {
       const r = e.result;
       const status =
         e.state === "skipped" ? `건너뜀: ${e.note ?? ""}` : e.state === "failed" ? `실패: ${e.error ?? ""}` : "";
       if (!r) {
-        lines.push(`| ${e.feature} | ${e.title} | — | — | — | — | — | — | ${e.update} ${escapeCell(status)} |`);
+        lines.push(`| ${e.feature} | ${e.title} | — | — | — | — | — | — | — | ${e.update} ${escapeCell(status)}${invalidNote(e)} |`);
         continue;
       }
       const details = Object.entries(r.details ?? {})
         .filter(([k]) => k !== "errors")
         .map(([k, v]) => `${DETAIL_LABELS[k] ?? k} ${v}`)
         .join(", ");
-      const measured = `${e.resultUpdate}${status ? ` (최근 실행 ${e.update} ${status})` : ""}`;
+      const repeat = repeatStats(e.scores);
+      const repeatCell = repeat && repeat.n > 1
+        ? `${repeat.mean.toFixed(1)} ± ${repeat.sd.toFixed(1)}<br><sub>${repeat.n}회, ${repeat.min.toFixed(1)}~${repeat.max.toFixed(1)}</sub>`
+        : "1회";
+      const cmp = compareEval(previousEval(e.title, e.resultUpdate), historyEntry(e));
+      const success = `${fmtPct(successRate(r))}${r.successCi ? `<br><sub>${fmtRange(r.successCi)}</sub>` : ""}`;
+      const config = `${escapeCell(r.model ?? "")}${r.configHash ? `<br><sub>${escapeCell(r.endpoint ?? "")} · \`${r.configHash}\`</sub>` : ""}`;
+      // 무효 회차는 이유가 길어 실패 메시지 대신 무효 요약만 보여 준다
+      const shownStatus = e.state === "failed" && e.invalidRuns?.length ? "" : status;
+      const measured = `${e.resultUpdate}${shownStatus ? ` (최근 실행 ${e.update} ${shownStatus})` : ""}`;
       lines.push(
-        `| ${e.feature} | ${e.title} | **${r.score.toFixed(1)}**<br><sub>${r.scoreLabel}</sub> | ${fmtPct(successRate(r))} | ${scoreRange(e.scores) ?? "1회"} | ${escapeCell(details)} | ${escapeCell(r.model ?? "")} | [${r.dataset}](${r.datasetUrl}) ${r.split} (${r.samples}) | ${escapeCell(measured)} |`,
+        `| ${e.feature} | ${e.title} | **${r.score.toFixed(1)}** ${r.ci ? `[${fmtRange(r.ci)}]` : ""}<br><sub>${r.scoreLabel}</sub> | ${repeatCell} | ${escapeCell(cmp.text)} | ${success} | ${escapeCell(details)} | ${config} | [${r.dataset}](${r.datasetUrl}) ${r.split} (${r.samples}) | ${escapeCell(measured)}${invalidNote(e)} |`,
       );
     }
     lines.push("");
@@ -430,12 +453,17 @@ export function renderReport() {
 
     const evalHistory = history.filter((h) => Object.keys(h.aiEvals).length).slice(-HISTORY_COLUMNS);
     if (evalHistory.length) {
-      lines.push(`### 업데이트별 추이 (점수 / 호출 성공률, 최근 ${evalHistory.length}개)`, "");
+      lines.push(`### 업데이트별 추이 (점수 [95% CI], 최근 ${evalHistory.length}개)`, "");
       lines.push(`| 평가 | ${evalHistory.map((h) => h.update.replace("Update ", "#")).join(" | ")} |`);
       lines.push(`|---|${evalHistory.map(() => "---:").join("|")}|`);
       for (const e of entries) {
-        const cells = evalHistory.map((h) => h.aiEvals[e.title]);
-        lines.push(`| ${e.title} | ${cells.map((m) => (m ? `${m.score.toFixed(1)} / ${fmtPct(m.successRate)}` : "—")).join(" | ")} |`);
+        const cells = evalHistory.map((h) => {
+          const m = h.aiEvals[e.title];
+          if (!m) return "—";
+          const mark = compareEval(previousEval(e.title, h.update), m).mark;
+          return `${m.score.toFixed(1)}${m.ci ? ` [${fmtRange(m.ci)}]` : ""}${mark ? ` ${mark}` : ""}`;
+        });
+        lines.push(`| ${e.title} | ${cells.join(" | ")} |`);
       }
       lines.push("");
     }
@@ -456,11 +484,61 @@ const DETAIL_LABELS = {
   realtimeFactor: "처리시간/음성길이",
 };
 
+/** 최신 업데이트에서 무효로 처리된 회차 요약 */
+function invalidNote(e) {
+  const runs = e.invalidRuns ?? [];
+  if (!runs.length) return "";
+  return `<br><sub>⚠ 무효 ${runs.length}회 (${escapeCell(e.update)}) — 최근: ${escapeCell(runs.at(-1).reason ?? "")}</sub>`;
+}
+
+/** 업데이트 기록의 평가 항목 → history.json 에 남기는 요약 */
+function historyEntry(e) {
+  const r = e.result;
+  return {
+    feature: e.feature,
+    score: r.score,
+    ci: r.ci ?? null,
+    scoreLabel: r.scoreLabel,
+    successRate: successRate(r),
+    successCi: r.successCi ?? null,
+    repeat: repeatStats(e.scores),
+    samples: r.samples,
+    model: r.model,
+    endpoint: r.endpoint ?? null,
+    configHash: r.configHash ?? null,
+    dataset: r.dataset,
+  };
+}
+
 function successRate(result) {
   return result.samples ? Math.round((result.succeeded / result.samples) * 1000) / 10 : null;
 }
 
-function scoreRange(scores) {
-  if (!scores || scores.length < 2) return null;
-  return `${Math.min(...scores).toFixed(1)}~${Math.max(...scores).toFixed(1)} (${scores.length}회)`;
+const fmtRange = ([lo, hi]) => `${lo.toFixed(1)}–${hi.toFixed(1)}`;
+
+/** 같은 설정으로 반복 평가한 점수의 평균·표본 표준편차·범위 */
+function repeatStats(scores) {
+  if (!scores?.length) return null;
+  const n = scores.length;
+  const mean = scores.reduce((s, v) => s + v, 0) / n;
+  const sd = n > 1 ? Math.sqrt(scores.reduce((s, v) => s + (v - mean) ** 2, 0) / (n - 1)) : 0;
+  const r = (v) => Math.round(v * 100) / 100;
+  return { n, mean: r(mean), sd: r(sd), min: Math.min(...scores), max: Math.max(...scores) };
+}
+
+/**
+ * 이전 측정과 비교. 두 95% 신뢰구간이 겹치지 않으면 의미 있는 변화로 본다(보수적인 기준이라 작은 변화는 ≈로 남는다).
+ * 평가 설정 지문이 다르면 ⚙ 를 붙여 모델·코드·데이터 변경의 영향일 수 있음을 알린다.
+ */
+function compareEval(prev, cur) {
+  if (!prev) return { mark: "", text: "첫 측정" };
+  const diff = cur.score - prev.score;
+  const delta = `${diff >= 0 ? "+" : ""}${diff.toFixed(1)}`;
+  const configChanged = prev.configHash && cur.configHash && prev.configHash !== cur.configHash;
+  const cfg = configChanged ? "⚙" : "";
+  const cfgText = configChanged ? " · 평가 설정 변경" : !prev.configHash ? " · 이전 설정 기록 없음" : "";
+  if (!prev.ci || !cur.ci) return { mark: cfg, text: `${delta} (신뢰구간 없음)${cfgText}` };
+  const overlap = cur.ci[0] <= prev.ci[1] && prev.ci[0] <= cur.ci[1];
+  if (overlap) return { mark: `≈${cfg}`, text: `≈ ${delta} (구간 겹침)${cfgText}` };
+  return { mark: `${diff > 0 ? "▲" : "▼"}${cfg}`, text: `${diff > 0 ? "▲" : "▼"} ${delta} (의미 있는 ${diff > 0 ? "상승" : "하락"})${cfgText}` };
 }

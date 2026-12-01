@@ -56,7 +56,7 @@ export const FEATURES = [
   },
   {
     name: "서버 기동·분석 도구",
-    patterns: [/\/smoke-start\.test\./, /\/analytics\.test\./, /\/evals\/metrics\.test\./],
+    patterns: [/\/smoke-start\.test\./, /\/analytics\.test\./, /\/evals\/(metrics|record)\.test\./],
   },
 ];
 
