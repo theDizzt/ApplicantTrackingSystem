@@ -101,7 +101,8 @@ async function convertToWav(
 ): Promise<{ raw: Buffer; clean: Buffer }> {
   const id = `${Date.now()}_${Math.random().toString(36).slice(2)}`;
   const inputExtension = path.extname(originalName).toLowerCase() || ".webm";
-  const inputPath = path.join(os.tmpdir(), `audio_${id}${inputExtension}`);
+  // 입력이 .wav 여도 변환 결과(rawPath)와 같은 파일이 되지 않도록 이름을 따로 둔다
+  const inputPath = path.join(os.tmpdir(), `audio_${id}_input${inputExtension}`);
   const rawPath = path.join(os.tmpdir(), `audio_${id}.wav`);
   const cleanPath = path.join(os.tmpdir(), `audio_${id}_clean.wav`);
   const wavArgs = (output: string) => ["-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", output];

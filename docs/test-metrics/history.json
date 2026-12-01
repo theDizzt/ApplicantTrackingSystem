@@ -116,6 +116,158 @@
         "runs": 1,
         "avgDurationMs": 1.4
       }
+    },
+    "aiEvals": {}
+  },
+  {
+    "update": "Update 54",
+    "number": 54,
+    "baseCommit": "3881516",
+    "inProgress": true,
+    "lastRunAt": "2026-12-01T12:32:05.812Z",
+    "total": {
+      "tests": 304,
+      "passed": 283,
+      "failed": 21,
+      "skipped": 9,
+      "accuracy": 93.1,
+      "reliability": 93.1,
+      "flaky": 0,
+      "runs": 1,
+      "avgDurationMs": 4.5
+    },
+    "features": {
+      "이력서 관리": {
+        "tests": 32,
+        "passed": 32,
+        "failed": 0,
+        "skipped": 0,
+        "accuracy": 100,
+        "reliability": 100,
+        "flaky": 0,
+        "runs": 1,
+        "avgDurationMs": 1.6
+      },
+      "음성 자기소개서·음성 인식": {
+        "tests": 10,
+        "passed": 10,
+        "failed": 0,
+        "skipped": 0,
+        "accuracy": 100,
+        "reliability": 100,
+        "flaky": 0,
+        "runs": 1,
+        "avgDurationMs": 7.4
+      },
+      "지원 회사·공고 수집": {
+        "tests": 79,
+        "passed": 79,
+        "failed": 0,
+        "skipped": 0,
+        "accuracy": 100,
+        "reliability": 100,
+        "flaky": 0,
+        "runs": 1,
+        "avgDurationMs": 2.1
+      },
+      "지원 일정": {
+        "tests": 10,
+        "passed": 10,
+        "failed": 0,
+        "skipped": 0,
+        "accuracy": 100,
+        "reliability": 100,
+        "flaky": 0,
+        "runs": 1,
+        "avgDurationMs": 0.5
+      },
+      "AI 서류 심사": {
+        "tests": 27,
+        "passed": 27,
+        "failed": 0,
+        "skipped": 0,
+        "accuracy": 100,
+        "reliability": 100,
+        "flaky": 0,
+        "runs": 1,
+        "avgDurationMs": 0.6
+      },
+      "AI 면접 연습": {
+        "tests": 74,
+        "passed": 74,
+        "failed": 0,
+        "skipped": 0,
+        "accuracy": 100,
+        "reliability": 100,
+        "flaky": 0,
+        "runs": 1,
+        "avgDurationMs": 3.4
+      },
+      "AI 호출 관리": {
+        "tests": 35,
+        "passed": 14,
+        "failed": 21,
+        "skipped": 0,
+        "accuracy": 40,
+        "reliability": 40,
+        "flaky": 0,
+        "runs": 1,
+        "avgDurationMs": 18
+      },
+      "관리자·구독": {
+        "tests": 33,
+        "passed": 33,
+        "failed": 0,
+        "skipped": 0,
+        "accuracy": 100,
+        "reliability": 100,
+        "flaky": 0,
+        "runs": 1,
+        "avgDurationMs": 5.3
+      },
+      "서버 기동·분석 도구": {
+        "tests": 4,
+        "passed": 4,
+        "failed": 0,
+        "skipped": 9,
+        "accuracy": 100,
+        "reliability": 100,
+        "flaky": 0,
+        "runs": 1,
+        "avgDurationMs": 0.7
+      }
+    },
+    "aiEvals": {
+      "이미지 OCR": {
+        "feature": "지원 회사·공고 수집",
+        "score": 98.5,
+        "scoreLabel": "문자 정확도 (1-CER)",
+        "successRate": 100,
+        "scoreRange": null,
+        "samples": 3,
+        "model": "qwen3-vl-32b",
+        "dataset": "Jiwon-Kang/OCR-Synthetic-Rendered-Korean-200K"
+      },
+      "맞춤법 검토": {
+        "feature": "이력서 관리",
+        "score": 66.7,
+        "scoreLabel": "정답 문장 일치율",
+        "successRate": 100,
+        "scoreRange": null,
+        "samples": 3,
+        "model": "gemma-4-31b",
+        "dataset": "jaban/err_spelling_kor"
+      },
+      "음성 받아쓰기": {
+        "feature": "음성 자기소개서·음성 인식",
+        "score": 95.3,
+        "scoreLabel": "문자 정확도 (1-CER)",
+        "successRate": 100,
+        "scoreRange": null,
+        "samples": 3,
+        "model": "whisper-large-v3-turbo",
+        "dataset": "google/fleurs (ko_kr)"
+      }
     }
   }
 ]

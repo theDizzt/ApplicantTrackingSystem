@@ -137,6 +137,26 @@ pnpm run test:metrics -- --runs 5 --only api-server
 
 테스트 파일과 기능의 연결은 [`scripts/test-metrics/features.mjs`](scripts/test-metrics/features.mjs)에서 관리합니다. 기록을 끄려면 `TEST_METRICS=0`, CI에서 켜려면 `TEST_METRICS=1`을 설정하세요.
 
+### AI 정확도 평가 (Hugging Face 검증 데이터)
+
+실제 AI 기능을 Hugging Face 공개 검증 데이터의 정답과 비교해 채점하고, 같은 문서에 업데이트별로 기록합니다. 실제 API를 호출해 비용이 들기 때문에 `pnpm test`와 분리되어 있습니다.
+
+| 기능 | 평가 대상 코드 | 데이터 | 점수 |
+|---|---|---|---|
+| 음성 인식 | [`transcribeUploadDetailed`](artifacts/api-server/src/lib/audio-transcription.ts) | [google/fleurs](https://huggingface.co/datasets/google/fleurs) `ko_kr` validation | 문자 정확도 (1−CER) |
+| 이미지 OCR | [`ocrImageBuffer`](artifacts/api-server/src/lib/vision-ocr.ts) | [Jiwon-Kang/OCR-Synthetic-Rendered-Korean-200K](https://huggingface.co/datasets/Jiwon-Kang/OCR-Synthetic-Rendered-Korean-200K) validation | 문자 정확도 (1−CER) |
+| 맞춤법 검토 | [`spellcheckTexts`](artifacts/api-server/src/lib/spellcheck.ts) | [jaban/err_spelling_kor](https://huggingface.co/datasets/jaban/err_spelling_kor) val | 정답 문장 일치율, 오류 감소율 |
+| 직무 문장 유사도 | [`jobSimilarityScore`](artifacts/api-server/src/lib/similarity.ts) | [klue/klue](https://huggingface.co/datasets/klue/klue) `sts` validation | 사람 평가와의 피어슨·스피어만 상관 |
+
+```bash
+pnpm run eval                      # 평가마다 표본 30개 (EVAL_SAMPLES로 조절)
+EVAL_SAMPLES=100 pnpm run eval
+```
+
+- 루트 `.env`를 읽고, DB에 연결되면 관리자 AI 설정(모델)을 그대로 씁니다. 키가 없는 평가는 건너뛴 이유와 함께 기록됩니다.
+- 표본은 검증 세트 전체에서 고르게 뽑은 같은 행을 매번 써서 업데이트끼리 비교할 수 있고, 받은 데이터는 `artifacts/api-server/.eval-cache/`에 저장됩니다(커밋 안 함). 비공개 데이터셋은 `HF_TOKEN`을 설정하세요.
+- 평가 코드는 [`artifacts/api-server/src/evals`](artifacts/api-server/src/evals)에 있습니다.
+
 ## 추가 개발 계획
 
 **1. 불합격 원인 분석** — 왜 떨어졌는지 예상되는 이유를 짚어주는 것을 핵심 기능으로 삼습니다.

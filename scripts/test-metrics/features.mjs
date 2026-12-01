@@ -12,6 +12,7 @@ export const FEATURES = [
       /\/career-analysis(-panel)?\.test\./,
       /\/min-wage\.test\./,
       /\/profile-items\.test\./,
+      /\/evals\/spellcheck\.eval\./,
     ],
   },
   {
@@ -21,11 +22,12 @@ export const FEATURES = [
       /\/audio-transcription\.test\./,
       /\/speech-check\.test\./,
       /\/mic-check\.test\./,
+      /\/evals\/stt\.eval\./,
     ],
   },
   {
     name: "지원 회사·공고 수집",
-    patterns: [/\/job-scrapers\.test\./, /\/company-posting\.test\./, /\/mistral-ocr\.test\./, /\/safe-fetch\.test\./],
+    patterns: [/\/job-scrapers\.test\./, /\/company-posting\.test\./, /\/mistral-ocr\.test\./, /\/safe-fetch\.test\./, /\/evals\/ocr\.eval\./],
   },
   {
     name: "지원 일정",
@@ -33,7 +35,7 @@ export const FEATURES = [
   },
   {
     name: "AI 서류 심사",
-    patterns: [/\/score-evidence\.test\./, /\/rejection-report\.test\./, /\/growth-plan(-card)?\.test\./],
+    patterns: [/\/score-evidence\.test\./, /\/rejection-report\.test\./, /\/growth-plan(-card)?\.test\./, /\/evals\/similarity\.eval\./],
   },
   {
     name: "AI 면접 연습",
@@ -54,7 +56,7 @@ export const FEATURES = [
   },
   {
     name: "서버 기동·분석 도구",
-    patterns: [/\/smoke-start\.test\./, /\/analytics\.test\./],
+    patterns: [/\/smoke-start\.test\./, /\/analytics\.test\./, /\/evals\/metrics\.test\./],
   },
 ];
 

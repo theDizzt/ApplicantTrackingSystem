@@ -4,7 +4,7 @@
 
 import path from "node:path";
 import { featureOf } from "./features.mjs";
-import { REPO_ROOT, recordRun, recordingEnabled } from "./store.mjs";
+import { REPO_ROOT, recordEvals, recordRun, recordingEnabled } from "./store.mjs";
 
 const toRepoPath = (abs) => path.relative(REPO_ROOT, abs).replace(/\\/g, "/");
 // 실패 원인을 README에서 바로 볼 수 있도록 오류 메시지 첫 줄만 남긴다.
@@ -14,12 +14,18 @@ const firstLine = (errors) => {
 };
 
 export default class TestMetricsReporter {
+  /** @param {{ mode?: "test" | "eval" }} [options] eval: AI 정확도 평가(vitest.eval.config.ts) 결과를 기록 */
+  constructor(options = {}) {
+    this.mode = options.mode ?? "test";
+  }
+
   onInit(vitest) {
     this.root = vitest.config?.root ?? process.cwd();
   }
 
   async onTestRunEnd(testModules, _unhandledErrors, reason) {
     if (!recordingEnabled() || reason === "interrupted") return;
+    if (this.mode === "eval") return this.recordEvalRun(testModules);
 
     const files = [];
     for (const mod of testModules) {
@@ -61,6 +67,41 @@ export default class TestMetricsReporter {
     } catch (err) {
       // 기록 실패가 테스트 결과를 바꾸지 않도록 경고만 남긴다.
       console.warn(`[test-metrics] 기록하지 못했습니다: ${err?.message ?? err}`);
+    }
+  }
+
+  /** AI 평가: 각 평가 테스트가 task.meta.aiEval 에 실은 결과를 기록한다. 건너뛰거나 실패한 평가는 이유를 남긴다. */
+  async recordEvalRun(testModules) {
+    const evals = [];
+    for (const mod of testModules) {
+      const file = toRepoPath(mod.moduleId);
+      const tests = [...mod.children.allTests()];
+      if (tests.length === 0 && mod.state() === "failed") {
+        evals.push({ key: file, file, feature: featureOf(file), title: path.basename(file), state: "failed", error: firstLine(mod.errors()) });
+      }
+      for (const tc of tests) {
+        const result = tc.result();
+        if (result.state === "pending") continue;
+        const meta = tc.meta()?.aiEval;
+        evals.push({
+          key: `${file} > ${tc.fullName}`,
+          file,
+          feature: meta?.feature ?? featureOf(file),
+          // 건너뛰거나 실패해 결과가 없으면 describe("AI 정확도 평가: <제목>") 의 제목을 쓴다
+          title: meta?.title ?? tc.parent?.name?.split(": ")[1] ?? tc.name,
+          state: result.state,
+          ...(meta ? { result: meta } : {}),
+          ...(result.state === "failed" ? { error: firstLine(result.errors) } : {}),
+          ...(result.state === "skipped" && result.note ? { note: result.note } : {}),
+        });
+      }
+    }
+    if (!evals.length) return;
+    try {
+      const { label } = await recordEvals(evals);
+      console.log(`\n[test-metrics] ${label} AI 정확도 평가 ${evals.filter((e) => e.result).length}건 기록 → docs/test-metrics/README.md`);
+    } catch (err) {
+      console.warn(`[test-metrics] AI 평가를 기록하지 못했습니다: ${err?.message ?? err}`);
     }
   }
 }
